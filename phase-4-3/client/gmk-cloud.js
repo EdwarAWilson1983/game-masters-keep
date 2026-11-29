@@ -35,7 +35,7 @@
       universe: mapUniverse(toLocal, workspace.universe),
       id: String(localId),
       _gmkLocalId: String(localId),
-      _cloudId: campaign?.id,
+      _cloudId: campaign?._cloudId || campaign?.id,
       sessions: Array.isArray(workspace.sessions) ? workspace.sessions : [],
       characters: Array.isArray(workspace.characters) ? workspace.characters : [],
       combatEncounters: Array.isArray(workspace.combatEncounters) ? workspace.combatEncounters : [],
@@ -75,7 +75,7 @@
     createCampaign: async (campaign) => normalizeCampaign((await request('/api/campaigns', {
       method: 'POST', body: JSON.stringify(campaignPayload(campaign)),
     })).campaign),
-    updateCampaign: async (id, campaign) => normalizeCampaign((await request(`/api/campaigns/${encodeURIComponent(campaign._cloudId || id)}`, {
+    updateCampaign: async (id, campaign) => normalizeCampaign((await request(`/api/campaigns/${encodeURIComponent(id || campaign._cloudId)}`, {
       method: 'PUT', body: JSON.stringify(campaignPayload(campaign)),
     })).campaign),
     deleteCampaign: (id) => request(`/api/campaigns/${encodeURIComponent(id)}`, { method: 'DELETE' }),
