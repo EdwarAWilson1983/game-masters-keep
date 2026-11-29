@@ -228,7 +228,16 @@ window.GMKAuth = Object.freeze({
       throw new Error('Authentication is not ready yet.');
     }
 
-    const token = await authClient.getJWTToken();
+    const response = await fetch(`${NEON_AUTH_URL}/token`, {
+      method: 'GET',
+      credentials: 'include',
+      cache: 'no-store',
+    });
+    if (!response.ok) {
+      throw new Error(`Neon Auth token request failed (HTTP ${response.status}).`);
+    }
+    const payload = await response.json();
+    const token = payload?.token;
 
     if (typeof token !== 'string' || !token) {
       throw new Error('No signed-in access token is available. Please sign in again.');
