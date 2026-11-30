@@ -1,6 +1,7 @@
 const STORE_KEY = "gmk-prototype-campaigns-v1";
 const $ = (id) => document.getElementById(id);
-let campaigns = loadCampaigns();
+let campaignAccountKey = null;
+let campaigns = [];
 let currentUniverse = "fantasy";
 let editingCampaignId = null;
 
@@ -17,7 +18,8 @@ const universeCopy = {
 
 function loadCampaigns(){
   try {
-    const saved=JSON.parse(localStorage.getItem(STORE_KEY)||"[]");
+    if (!campaignAccountKey) return [];
+    const saved=JSON.parse(localStorage.getItem(campaignAccountKey)||"[]");
     if(!Array.isArray(saved)) return [];
     return saved.filter(c=>c&&typeof c==="object"&&c.name).map(c=>({
       ...c,
@@ -38,7 +40,8 @@ function loadCampaigns(){
 }
 function makeId(){return (crypto.randomUUID?crypto.randomUUID():`gmk-${Date.now()}-${Math.random().toString(36).slice(2,8)}`)}
 function persistCampaigns(){
-  localStorage.setItem(STORE_KEY,JSON.stringify(campaigns));
+  if (!campaignAccountKey) throw new Error("Sign in before saving campaigns.");
+  localStorage.setItem(campaignAccountKey,JSON.stringify(campaigns));
   if(!window.GMKCloudSync?.applying) {
     document.dispatchEvent(new CustomEvent("gmk:campaigns-changed"));
   }
@@ -1409,3 +1412,17 @@ window.GMKCampaignBridge = Object.freeze({
   persist: () => persistCampaigns(),
   render: () => render(),
 });
+
+// Account-scoped campaign storage. Legacy storage is intentionally left untouched.
+function switchCampaignAccount(user) {
+  const nextKey = user?.id ? STORE_KEY + ":account:" + encodeURIComponent(String(user.id)) : null;
+  if (nextKey === campaignAccountKey) return;
+  campaignAccountKey = nextKey;
+  campaigns = loadCampaigns();
+  editingCampaignId = null;
+  document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close());
+  render();
+  showView("dashboard");
+}
+document.addEventListener("gmk:authenticated", event => switchCampaignAccount(event.detail?.user));
+document.addEventListener("gmk:signed-out", () => switchCampaignAccount(null));
