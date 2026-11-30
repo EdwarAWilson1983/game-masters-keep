@@ -1422,11 +1422,24 @@ window.GMKCampaignBridge = Object.freeze({
   render: () => render(),
 });
 
+// Capture the initial toolkit interface, not saved account data.
+const toolkitInitialResults = new Map(["adventureResult", "npcResult", "siteResult", "encounterResult"].map(id => [id, $(id)?.textContent]));
+const toolkitInitialInputs = new Map(["partyLevels", "monsterCount", "monsterCR"].map(id => [id, $(id)?.value]));
+function resetToolkitInterface() {
+  for (const [id, value] of toolkitInitialResults) {
+    if ($(id) && value !== undefined) $(id).textContent = value;
+  }
+  for (const [id, value] of toolkitInitialInputs) {
+    if ($(id) && value !== undefined) $(id).value = value;
+  }
+}
+
 // Account-scoped campaign storage. Legacy storage is intentionally left untouched.
 function switchCampaignAccount(user) {
   const nextKey = user?.id ? STORE_KEY + ":account:" + encodeURIComponent(String(user.id)) : null;
   if (nextKey === campaignAccountKey) return;
   campaignAccountKey = nextKey;
+  resetToolkitInterface();
   campaigns = loadCampaigns();
   archiveCatalog = loadArchiveCatalog();
   toolkitNotes = loadToolkitNotes();
