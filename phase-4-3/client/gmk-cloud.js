@@ -29,7 +29,7 @@
     workspace._gmkLocalId = String(id || campaign?._gmkLocalId || '');
     return {
       name,
-      universe,
+      universe: ({ fantasy: 'puma', starfleet: 'starfleet', galaxy: 'galactic_adventures' })[universe] || universe,
       status,
       premise,
       campaignData: stripBinaryAssets(workspace),
@@ -41,7 +41,7 @@
     const { _gmkLocalId, ...workspace } = campaign || {};
     return {
       ...workspace,
-      id: String(localId),
+      id: String(localId), universe: ({ puma: 'fantasy', starfleet: 'starfleet', galactic_adventures: 'galaxy' })[workspace.universe] || workspace.universe,
       _gmkLocalId: String(localId),
       _cloudId: campaign?.id,
       sessions: Array.isArray(workspace.sessions) ? workspace.sessions : [],
