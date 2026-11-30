@@ -1,13 +1,9 @@
-/* Game Master's Keep — Phase 4.3 browser API client. */
+/* Game Master's Keep — Phase 4.3 browser API client.
+   Configure API_BASE_URL only after the Neon Function has been deployed. */
 (() => {
-  const API_BASE_URL = 'https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/';
+ const API_BASE_URL = 'https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/';
   const configured = !API_BASE_URL.includes('YOUR-DEPLOYED-NEON-FUNCTION-URL');
-  const toCloud = new Map([['fantasy','puma'],['starfleet','starfleet'],['galaxy','galactic_adventures']]);
-  const toLocal = new Map(Array.from(toCloud, ([local, cloud]) => [cloud, local]));
-  function mapUniverse(mapping, value) {
-    if (!mapping.has(value)) throw new Error('Unsupported campaign universe: ' + String(value));
-    return mapping.get(value);
-  }
+
   function stripBinaryAssets(value) {
     if (Array.isArray(value)) return value.map(stripBinaryAssets);
     if (!value || typeof value !== 'object') {
@@ -16,26 +12,38 @@
     }
     const result = {};
     for (const [key, item] of Object.entries(value)) {
-      if (typeof item === 'string' && /^data:image\/[a-z0-9.+-]+;base64,/i.test(item)) result[key] = null;
-      else result[key] = stripBinaryAssets(item);
+      // Artwork, portraits and map images are deliberately kept in this browser
+      // until the private Object Storage upload/download routes are implemented.
+      if (typeof item === 'string' && /^data:image\/[a-z0-9.+-]+;base64,/i.test(item)) {
+        result[key] = null;
+      } else {
+        result[key] = stripBinaryAssets(item);
+      }
     }
     return result;
   }
+
   function campaignPayload(campaign) {
     const { id, created, updated, owner_id, ownerId, _cloudId, ...rest } = campaign || {};
     const { name, universe, status, premise, ...workspace } = rest;
     workspace._gmkLocalId = String(id || campaign?._gmkLocalId || '');
-    return { name, universe: mapUniverse(toCloud, universe), status, premise, campaignData: stripBinaryAssets(workspace) };
+    return {
+      name,
+      universe,
+      status,
+      premise,
+      campaignData: stripBinaryAssets(workspace),
+    };
   }
+
   function normalizeCampaign(campaign) {
     const localId = campaign?._gmkLocalId || campaign?.id;
     const { _gmkLocalId, ...workspace } = campaign || {};
     return {
       ...workspace,
-      universe: mapUniverse(toLocal, workspace.universe),
       id: String(localId),
       _gmkLocalId: String(localId),
-      _cloudId: campaign?._cloudId || campaign?.id,
+      _cloudId: campaign?.id,
       sessions: Array.isArray(workspace.sessions) ? workspace.sessions : [],
       characters: Array.isArray(workspace.characters) ? workspace.characters : [],
       combatEncounters: Array.isArray(workspace.combatEncounters) ? workspace.combatEncounters : [],
@@ -49,19 +57,79 @@
       factions: Array.isArray(workspace.factions) ? workspace.factions : [],
     };
   }
+
+    let activeAccountId = null;
+  let accountGeneration = 0;
+
+  document.addEventListener('gmk:authenticated', event => {
+    activeAccountId = event.detail?.user?.id || null;
+    accountGeneration++;
+  });
+
+  document.addEventListener('gmk:signed-out', () => {
+    activeAccountId = null;
+    accountGeneration++;
+  });
+
   async function request(path, options = {}) {
-    if (!configured) throw new Error('The Game Master’s Keep cloud API has not been configured yet. Deploy the Neon Function and add its URL to phase-4-3/client/gmk-cloud.js.');
-    if (!window.GMKAuth?.getAccessToken) throw new Error('Authentication is not ready. Please sign in again.');
+    if (!configured) {
+      throw new Error('Cloud API is not configured.');
+    }
+
+    if (!window.GMKAuth?.getAccessToken || !activeAccountId) {
+      throw new Error('Please sign in before accessing cloud campaigns.');
+    }
+
+    const accountId = String(activeAccountId);
+    const generation = accountGeneration;
+
+    function verifyAccount() {
+      if (
+        String(activeAccountId) !== accountId ||
+        accountGeneration !== generation
+      ) {
+        throw new Error('Account changed. Cloud operation cancelled.');
+      }
+    }
+
     const token = await window.GMKAuth.getAccessToken();
-    const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}${path}`, {
-      ...options,
-      headers: { authorization: `Bearer ${token}`, ...(options.body ? { 'content-type': 'application/json' } : {}), ...(options.headers || {}) },
-      cache: 'no-store',
-    });
+    verifyAccount();
+
+    const claims = JSON.parse(
+      atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))
+    );
+
+    if (String(claims.sub) !== accountId) {
+      throw new Error('Cloud authentication account mismatch.');
+    }
+
+    const response = await fetch(
+      `${API_BASE_URL.replace(/\/$/, '')}${path}`,
+      {
+        ...options,
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(options.body ? { 'content-type': 'application/json' } : {}),
+          ...(options.headers || {}),
+        },
+        cache: 'no-store',
+      }
+    );
+
+    verifyAccount();
+
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || `Cloud request failed (${response.status}).`);
+    verifyAccount();
+
+    if (!response.ok) {
+      throw new Error(
+        payload.error || `Cloud request failed (${response.status}).`
+      );
+    }
+
     return payload;
   }
+
   window.GMKCloud = Object.freeze({
     get configured() { return configured; },
     health: async () => {
@@ -75,7 +143,7 @@
     createCampaign: async (campaign) => normalizeCampaign((await request('/api/campaigns', {
       method: 'POST', body: JSON.stringify(campaignPayload(campaign)),
     })).campaign),
-    updateCampaign: async (id, campaign) => normalizeCampaign((await request(`/api/campaigns/${encodeURIComponent(id || campaign._cloudId)}`, {
+    updateCampaign: async (id, campaign) => normalizeCampaign((await request(`/api/campaigns/${encodeURIComponent(campaign._cloudId || id)}`, {
       method: 'PUT', body: JSON.stringify(campaignPayload(campaign)),
     })).campaign),
     deleteCampaign: (id) => request(`/api/campaigns/${encodeURIComponent(id)}`, { method: 'DELETE' }),
