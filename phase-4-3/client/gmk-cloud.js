@@ -37,8 +37,12 @@
   }
 
   function normalizeCampaign(campaign) {
-    const localId = campaign?._gmkLocalId || campaign?.id;
-    const { _gmkLocalId, ...workspace } = campaign || {};
+    const { campaign_data, campaignData, ...record } = campaign || {};
+const workspace = {
+  ...(campaign_data || campaignData || {}),
+  ...record
+};
+const localId = workspace._gmkLocalId || campaign?.id;
     return {
       ...workspace,
       id: String(localId), universe: ({ puma: 'fantasy', starfleet: 'starfleet', galactic_adventures: 'galaxy' })[workspace.universe] || workspace.universe,
@@ -143,7 +147,7 @@
     createCampaign: async (campaign) => normalizeCampaign((await request('/api/campaigns', {
       method: 'POST', body: JSON.stringify(campaignPayload(campaign)),
     })).campaign),
-    updateCampaign: async (id, campaign) => normalizeCampaign((await request(`/api/campaigns/${encodeURIComponent(campaign._cloudId || id)}`, {
+    updateCampaign: async (id, campaign) => normalizeCampaign((await request(`/api/campaigns/${encodeURIComponent(id)}`, {
       method: 'PUT', body: JSON.stringify(campaignPayload(campaign)),
     })).campaign),
     deleteCampaign: (id) => request(`/api/campaigns/${encodeURIComponent(id)}`, { method: 'DELETE' }),

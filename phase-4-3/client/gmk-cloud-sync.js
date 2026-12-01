@@ -8,6 +8,7 @@
   let busy = false;
   let rerunRequested = false;
   let timer = null;
+  
   let sessionGeneration = 0;
   const pendingDeletes = new Set();
 
@@ -39,6 +40,39 @@
     if (!identity) return null;
     return `${BASE_KEY}:${identity}`;
   }
+  function savePendingDeletes() {
+  const key = accountKey();
+  if (!key) return;
+
+  localStorage.setItem(
+    `${key}:pendingDeletes`,
+    JSON.stringify([...pendingDeletes])
+  );
+}
+
+function loadPendingDeletes() {
+  pendingDeletes.clear();
+
+  const key = accountKey();
+  if (!key) return;
+
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(`${key}:pendingDeletes`) || '[]'
+    );
+
+    if (Array.isArray(saved)) {
+      for (const id of saved) {
+        if (typeof id === 'string' && id) {
+          pendingDeletes.add(id);
+        }
+      }
+    }
+  } catch {
+    pendingDeletes.clear();
+    status('Could not restore pending cloud deletions.', 'error');
+  }
+}
   function enabled() {
     const key = accountKey();
     if (!key) return false;
@@ -230,7 +264,12 @@
 
       if (!enabled()) return;
 
-      runSync(false);
+      if (pendingDeletes.size) {
+  rerunRequested = true;
+  void drainDeletes();
+} else {
+  runSync(false);
+}
     }, 900);
   }
 
@@ -248,7 +287,10 @@
 
       const local = campaigns();
       const known = new Set(local.map(c => String(c.id)));
-      const additions = remote.filter(c => !known.has(String(c.id)));
+      const additions = remote.filter(c =>
+  !known.has(String(c.id)) &&
+  !pendingDeletes.has(String(c.id))
+);
 
       if (!additions.length) {
         status('No cloud-only campaigns were found. Your local campaigns were not changed.', 'success');
@@ -288,7 +330,6 @@
       clearTimeout(timer);
       timer = null;
       rerunRequested = false;
-      pendingDeletes.clear();
       setEnabled(false);
       status('Cloud sync paused. Your local campaigns and existing cloud copies are unchanged.', 'info');
       buttons();
@@ -316,6 +357,7 @@
     pendingDeletes.clear();
     busy = false;
     signedInUser = event.detail?.user || null;
+    loadPendingDeletes();
     buttons();
     scheduleSync();
   });
@@ -339,6 +381,7 @@
     const localId = String(event.detail?.id || '');
     if (!localId) return;
     pendingDeletes.add(localId);
+    savePendingDeletes();
     if (!busy) void drainDeletes();
   });
 
@@ -350,10 +393,14 @@
       while (pendingDeletes.size) {
         verifySession(session);
         const localId = pendingDeletes.values().next().value;
-        pendingDeletes.delete(localId);
+       
         const remote = await window.GMKCloud.listCampaigns();
         verifySession(session);
-        if (campaigns().some(c => String(c.id) === localId)) continue;
+        if (campaigns().some(c => String(c.id) === localId)) {
+  pendingDeletes.delete(localId);
+  savePendingDeletes();
+  continue;
+}
         const match = remote.find(c => String(c.id) === localId);
         if (match) {
           await window.GMKCloud.deleteCampaign(match._cloudId);
@@ -362,13 +409,21 @@
         const fingerprints = readFingerprints();
         delete fingerprints[localId];
         writeFingerprints(fingerprints);
+        pendingDeletes.delete(localId);
+        savePendingDeletes();
         status('The deleted campaign was also removed from the cloud.', 'success');
       }
     } catch (error) {
       if (isCurrentSession(session)) status(`Cloud deletion could not be completed: ${error.message}`, 'error');
     } finally {
-      if (isCurrentSession(session)) finishOperation();
+  if (isCurrentSession(session)) {
+    if (pendingDeletes.size) {
+      setBusy(false);
+    } else {
+      finishOperation();
     }
+  }
+}
   }
 
   buttons();
