@@ -48,8 +48,43 @@ function showVerificationMode(email) {
   authMessage('A verification code was sent to your email.');
   $auth('authOtp').focus();
 }
+let adminCheckGeneration = 0;
 
+async function refreshAdminStatus(user) {
+  const generation = ++adminCheckGeneration;
+
+  document.body.classList.remove('gmk-admin');
+
+  try {
+    const token = await window.GMKAuth.getAccessToken();
+
+    const response = await fetch(
+      'https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/api/me',
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store'
+      }
+    );
+
+    if (!response.ok) return;
+
+    const data = await response.json();
+
+    if (generation !== adminCheckGeneration) return;
+    if (data.user?.id !== user?.id) return;
+
+    document.body.classList.toggle(
+      'gmk-admin',
+      data.user?.isAdmin === true
+    );
+  } catch {
+    if (generation === adminCheckGeneration) {
+      document.body.classList.remove('gmk-admin');
+    }
+  }
+}
 function unlockForSignedInUser(user) {
+    void refreshAdminStatus(user);
   document.body.classList.add('gmk-authenticated');
   $auth('authGate').hidden = true;
   const label = user?.name || user?.email || 'Signed in';
@@ -61,6 +96,8 @@ function unlockForSignedInUser(user) {
 }
 
 function lockForSignedOutUser() {
+    adminCheckGeneration++;
+  document.body.classList.remove('gmk-admin');
   document.body.classList.remove('gmk-authenticated');
   $auth('authGate').hidden = false;
   document.dispatchEvent(new CustomEvent('gmk:signed-out'));
