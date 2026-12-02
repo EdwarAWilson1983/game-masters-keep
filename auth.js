@@ -255,7 +255,6 @@ $auth('signOutButton')?.addEventListener('click', async () => {
 });
 
 showAuthMode('signin');
-initializeAuth();
 
 /* Phase 4.2 preparation: expose a short-lived Neon Auth JWT to trusted app code.
    This does not expose credentials; the token is requested only when needed. */
@@ -283,3 +282,4 @@ window.GMKAuth = Object.freeze({
     return token;
   }
 });
+initializeAuth();
