@@ -28,8 +28,8 @@ function loadCampaigns(){
       universe:["fantasy","starfleet","galaxy"].includes(c.universe)?c.universe:"fantasy",
       premise:String(c.premise||"").slice(0,1200),
       status:["active","paused","completed"].includes(c.status)?c.status:"active",
-      created:c.created||new Date().toISOString(),
-      updated:c.updated||c.created||new Date().toISOString(),
+      created:[c.created,c.created_at,c.createdAt].find(d=>d&&!isNaN(Date.parse(d)))||null,
+updated:[c.updated,c.updated_at,c.updatedAt,c.created,c.created_at,c.createdAt].find(d=>d&&!isNaN(Date.parse(d)))||null,
       sessions:Array.isArray(c.sessions)?c.sessions:[],
       characters:Array.isArray(c.characters)?c.characters:[],
       combatEncounters:Array.isArray(c.combatEncounters)?c.combatEncounters:[],
@@ -143,8 +143,8 @@ function deleteCampaign(id){
 function statusLabel(status){return ({active:"ACTIVE",paused:"PAUSED",completed:"COMPLETED"})[status]||"ACTIVE"}
 function campaignMarkup(c){
   const label=universeNames[c.universe]||"CAMPAIGN";
-  const created=new Date(c.created).toLocaleDateString();
-  const updated=new Date(c.updated||c.created).toLocaleDateString();
+  const created=c.created&&!isNaN(Date.parse(c.created))?new Date(c.created).toLocaleDateString():"Unknown";
+const updated=c.updated&&!isNaN(Date.parse(c.updated))?new Date(c.updated).toLocaleDateString():created;
   return `<article class="campaign-card">
     <div class="card-top"><span>${escapeHTML(label)}</span><span class="campaign-status status-${c.status}">${statusLabel(c.status)}</span></div>
     <h3>${escapeHTML(c.name)}</h3>
@@ -207,7 +207,7 @@ function renderCommandCenter(){
  $("cmdCharacters").textContent=chars.length;$("cmdSessions").textContent=sessions.length;$("cmdAdventures").textContent=adventures.length;
  $("cmdWorld").textContent=places.length+factions.length;$("cmdBestiary").textContent=npcs.length+creatures.length;$("cmdMaps").textContent=maps.length;
  $("cmdPremise").textContent=c.premise||"No campaign premise has been written yet. Add one in Campaigns to keep the campaign's central idea close at hand.";
- $("cmdFacts").innerHTML=[`Created ${c.created?new Date(c.created).toLocaleDateString():"—"}`,`${places.length} places`,` ${factions.length} factions`,`${arr("savedEncounters").length} saved encounters`].map(x=>`<span>${escapeHTML(x)}</span>`).join("");
+ $("cmdFacts").innerHTML=[`Created ${c.created&&!isNaN(Date.parse(c.created))?new Date(c.created).toLocaleDateString():"Unknown"}`,`${places.length} places`,` ${factions.length} factions`,`${arr("savedEncounters").length} saved encounters`].map(x=>`<span>${escapeHTML(x)}</span>`).join("");
  const recent=sessions.slice().sort((a,b)=>String(b.date||"").localeCompare(String(a.date||""))).slice(0,4);
  $("cmdRecentSessions").innerHTML=recent.length?recent.map(s=>`<div class="command-list-item"><strong>${escapeHTML(s.title||"Untitled session")}</strong><small>${escapeHTML(s.date||"Date not set")}${s.summary?" · "+escapeHTML(s.summary.slice(0,115)):""}</small></div>`).join(""):'<div class="command-empty">No session records yet.</div>';
  $("cmdAdventureThreads").innerHTML=adventures.length?adventures.slice(0,5).map(a=>`<div class="command-list-item"><strong>${escapeHTML(a.title||"Untitled adventure")}</strong><small>${escapeHTML(a.objective||a.hook||"Adventure framework saved")}</small></div>`).join(""):'<div class="command-empty">No adventure frameworks saved yet.</div>';
