@@ -241,7 +241,9 @@ function loadPendingDeletes() {
       verifySession(session);
       status(result.changed
         ? `${result.changed} campaign${result.changed === 1 ? '' : 's'} synced. ${result.total} local campaign${result.total === 1 ? '' : 's'} checked.`
-        : `All ${result.total} local campaign${result.total === 1 ? '' : 's'} are up to date in the cloud.`,
+              : result.total === 1
+        ? 'Your local campaign is up to date in the cloud.'
+        : `All ${result.total} local campaigns are up to date in the cloud.`,
         'success');
     } catch (error) {
       if (isCurrentSession(session)) status(error.message || 'Cloud sync failed. Your local changes remain saved in this browser.', 'error');
@@ -384,7 +386,21 @@ function loadPendingDeletes() {
     savePendingDeletes();
     if (!busy) void drainDeletes();
   });
+window.addEventListener('online', () => {
+  if (!signedInUser?.id || !enabled() ||
+      !window.GMKCloud?.configured) return;
 
+  if (busy) {
+    rerunRequested = true;
+    return;
+  }
+
+  if (pendingDeletes.size) {
+    void drainDeletes();
+  } else {
+    scheduleSync();
+  }
+});
   async function drainDeletes() {
     if (busy || !enabled() || !signedInUser?.id) return;
     const session = captureSession();

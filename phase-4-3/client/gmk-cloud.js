@@ -48,6 +48,8 @@ const localId = workspace._gmkLocalId || campaign?.id;
       id: String(localId), universe: ({ puma: 'fantasy', starfleet: 'starfleet', galactic_adventures: 'galaxy' })[workspace.universe] || workspace.universe,
       _gmkLocalId: String(localId),
       _cloudId: campaign?.id,
+      created: workspace.created || workspace.created_at || workspace.createdAt,
+updated: workspace.updated || workspace.updated_at || workspace.updatedAt,
       sessions: Array.isArray(workspace.sessions) ? workspace.sessions : [],
       characters: Array.isArray(workspace.characters) ? workspace.characters : [],
       combatEncounters: Array.isArray(workspace.combatEncounters) ? workspace.combatEncounters : [],
