@@ -17,6 +17,17 @@
     .auth-resend, .auth-back, .auth-verify-access button { display: block; width: 100%; border: 0; background: transparent; color: #d9bd78; text-decoration: underline; cursor: pointer; padding: .65rem .5rem; font: inherit; }
     .auth-verify-access { margin-top: .25rem; text-align: center; }
     .auth-resend:disabled { opacity: .55; cursor: wait; }
+ body:not(.gmk-admin) .admin-only {
+  display: none !important;
+}
+
+body.gmk-admin button.admin-only[hidden] {
+  display: flex !important;
+}
+
+body.gmk-admin #view-admin.active[hidden] {
+  display: block !important;
+}
   </style>
 
 </head>
@@ -77,6 +88,7 @@
       </nav>
       <div class="sidebar-bottom">
         <div class="local-status"><span class="status-dot"></span><div><strong>Local workspace</strong><small>Your demo data stays in this browser</small></div></div>
+        <button class="nav-item admin-only" data-view="admin" hidden><span>⚙</span> Admin Tools</button>
         <button class="nav-item" data-view="settings"><span>⚙</span> Settings & Backup</button>
         <div class="version">PROTOTYPE 1.0 · NO SUBSCRIPTION</div>
       </div>
@@ -698,7 +710,68 @@
         <p class="fine-print">Files are hosted by your GitHub Pages site. This catalog is saved locally in this browser; export it periodically as a backup. Do not upload private or sensitive material to a public repository.</p>
       </section>
 
-<section class="page-view" id="view-settings">
+<section class="page-view admin-only" id="view-admin" hidden>
+  <div class="page-heading">
+    <div>
+      <div class="eyebrow">GAME MASTER'S KEEP ADMINISTRATION</div>
+      <h1>Admin Tools</h1>
+      <p>Manage membership, permissions, campaigns and community safety.</p>
+    </div>
+  </div>
+
+  <div class="settings-grid">
+
+    <div class="panel">
+      <h3>Membership Management</h3>
+      <p>Review registered members, profiles and account status.</p>
+      <button class="secondary-btn" disabled>Manage Members</button>
+    </div>
+
+    <div class="panel">
+      <h3>Pending Approvals</h3>
+      <p>Review, approve or reject new membership applications.</p>
+      <button class="secondary-btn" disabled>Review Applications</button>
+    </div>
+
+    <div class="panel">
+      <h3>Roles &amp; Permissions</h3>
+      <p>Manage administrative, moderator and campaign permissions.</p>
+      <button class="secondary-btn" disabled>Manage Permissions</button>
+    </div>
+
+    <div class="panel">
+      <h3>Community Moderation</h3>
+      <p>Issue warnings, suspend accounts, ban members and restore access.</p>
+      <button class="secondary-btn" disabled>Moderation Controls</button>
+    </div>
+
+    <div class="panel">
+      <h3>Administrative Messaging</h3>
+      <p>Send private administrative messages and community announcements.</p>
+      <button class="secondary-btn" disabled>Open Messaging</button>
+    </div>
+
+    <div class="panel">
+      <h3>Campaign Management</h3>
+      <p>Oversee campaigns, memberships and invitations.</p>
+      <button class="secondary-btn" disabled>Manage Campaigns</button>
+    </div>
+
+    <div class="panel">
+      <h3>Administrative Audit Log</h3>
+      <p>Review administrative actions and disciplinary history.</p>
+      <button class="secondary-btn" disabled>View Audit Log</button>
+    </div>
+
+    <div class="panel">
+      <h3>System Status</h3>
+      <p>Monitor authentication, database connectivity and platform services.</p>
+      <button class="secondary-btn" disabled>View System Status</button>
+    </div>
+
+  </div>
+</section>
+      <section class="page-view" id="view-settings">
         <div class="page-heading"><div><div class="eyebrow">YOUR DATA, YOUR KEEP</div><h1>Settings & Backup</h1><p>Manage your local prototype data and keep a portable copy.</p></div></div>
         <div class="settings-grid">
           <div class="panel"><h3>Data backup</h3><p>Export your campaign data as a JSON file. You can import it again in this browser or another copy of the app.</p><button class="primary-btn" id="exportData">↓ Export backup</button><label class="secondary-btn file-label">↑ Import backup<input type="file" id="importData" accept="application/json"></label></div>

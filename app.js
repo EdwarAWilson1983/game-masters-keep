@@ -80,9 +80,12 @@ function setUniverse(universe){
   if($("view-spellgear").classList.contains("active"))renderSpellGear();
 }
 function showView(view){
+  if (view === "admin" && !document.body.classList.contains("gmk-admin")) {
+  view = "dashboard";
+}
   document.querySelectorAll(".page-view").forEach(v=>v.classList.toggle("active",v.id==="view-"+view));
   document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
-  $("pageName").textContent=({dashboard:"Headquarters",command:"DM Command Center",campaigns:"Campaigns",characters:"Characters & NPCs",bestiary:"Bestiary & NPC Dossiers",spellgear:"Spellbook & Equipment",sessions:"Chronicle Room",adventures:"Adventure Builder",world:"World & Factions",library:"Rules Library",tools:"Game Tools",dmtoolkit:"Dungeon Master’s Toolkit",settings:"Settings & Backup",artwork:"Visual Creation Studio",archives:"Library & Archives"})[view]||view;
+  $("pageName").textContent=({admin:"Admin Tools",dashboard:"Headquarters",command:"DM Command Center",campaigns:"Campaigns",characters:"Characters & NPCs",bestiary:"Bestiary & NPC Dossiers",spellgear:"Spellbook & Equipment",sessions:"Chronicle Room",adventures:"Adventure Builder",world:"World & Factions",library:"Rules Library",tools:"Game Tools",dmtoolkit:"Dungeon Master’s Toolkit",settings:"Settings & Backup",artwork:"Visual Creation Studio",archives:"Library & Archives"})[view]||view;
   if(view==="command")renderCommandCenter();
   if(view==="adventures")renderAdventureWorkspace();
   if(view==="world")renderWorldWorkspace();
