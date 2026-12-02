@@ -1542,7 +1542,44 @@ async function loadAdminMembers() {
         row.textContent = `${label}: ${value}`;
         card.appendChild(row);
       }
+if (!member.is_admin) {
+  const actions = document.createElement("div");
+  actions.style.display = "flex";
+  actions.style.flexWrap = "wrap";
+  actions.style.gap = "8px";
+  actions.style.marginTop = "12px";
 
+  const currentStatus = member.approval_status || "pending";
+
+  const options = [
+    ["approved", currentStatus === "suspended" ? "Reinstate" : "Approve"],
+    ["rejected", "Reject"],
+    ["suspended", "Suspend"],
+    ["pending", "Return to Pending"]
+  ];
+
+  for (const [newStatus, label] of options) {
+    if (newStatus === currentStatus) continue;
+    if (newStatus === "approved" && !member.email_verified) continue;
+
+    const actionButton = document.createElement("button");
+    actionButton.className = "secondary-btn";
+    actionButton.type = "button";
+    actionButton.textContent = label;
+
+    actionButton.addEventListener("click", () => {
+      changeAdminMembershipStatus(member, newStatus, generation);
+    });
+
+    actions.appendChild(actionButton);
+  }
+
+  card.appendChild(actions);
+} else {
+  const protection = document.createElement("p");
+  protection.textContent = "Protected administrator account";
+  card.appendChild(protection);
+}
       list.appendChild(card);
     }
   } catch (error) {
@@ -1556,7 +1593,71 @@ async function loadAdminMembers() {
     }
   }
 }
+let adminMembershipChangeBusy = false;
 
+async function changeAdminMembershipStatus(member, newStatus, generation) {
+  const stillCurrent = () =>
+    generation === adminMembersGeneration &&
+    document.body.classList.contains("gmk-admin");
+
+  if (!stillCurrent() || member.is_admin || adminMembershipChangeBusy) return;
+
+  const reason = window.prompt(
+    `Enter a reason for changing ${member.member_name}'s membership to ${newStatus}:`
+  );
+
+  if (reason === null) return;
+
+  if (!reason.trim()) {
+    window.alert("A reason is required.");
+    return;
+  }
+
+  if (!window.confirm(
+    `Change ${member.member_name}'s membership status to ${newStatus}?`
+  )) return;
+
+  adminMembershipChangeBusy = true;
+
+  try {
+    const token = await window.GMKAuth.getAccessToken();
+
+    if (!stillCurrent()) return;
+
+    const response = await fetch(
+      "https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/api/admin/members/status",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          userId: member.user_id,
+          status: newStatus,
+          reason: reason.trim()
+        })
+      }
+    );
+
+    const data = await response.json();
+
+    if (!stillCurrent()) return;
+
+    if (!response.ok || data.success !== true) {
+      throw new Error(data.error || "Membership update failed.");
+    }
+
+    await loadAdminMembers();
+
+  } catch (error) {
+    if (stillCurrent()) {
+      window.alert(error.message || "Unable to update membership.");
+    }
+  } finally {
+    adminMembershipChangeBusy = false;
+  }
+}
 $("adminManageMembers").addEventListener("click", loadAdminMembers);
 
 document.addEventListener("gmk:authenticated", clearAdminMembers);
