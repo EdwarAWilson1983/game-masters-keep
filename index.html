@@ -724,7 +724,11 @@ body.gmk-admin #view-admin.active[hidden] {
     <div class="panel">
       <h3>Membership Management</h3>
       <p>Review registered members, profiles and account status.</p>
-      <button class="secondary-btn" disabled>Manage Members</button>
+      <button class="secondary-btn" id="adminManageMembers" type="button">Manage Members</button>
+      <div id="adminMembersPanel" hidden>
+  <p id="adminMembersStatus" role="status"></p>
+  <div id="adminMembersList"></div>
+</div>
     </div>
 
     <div class="panel">

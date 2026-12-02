@@ -1459,3 +1459,105 @@ function switchCampaignAccount(user) {
 }
 document.addEventListener("gmk:authenticated", event => switchCampaignAccount(event.detail?.user));
 document.addEventListener("gmk:signed-out", () => switchCampaignAccount(null));
+// Administrator membership management
+let adminMembersGeneration = 0;
+
+function clearAdminMembers() {
+  adminMembersGeneration++;
+
+  $("adminMembersPanel").hidden = true;
+  $("adminMembersStatus").textContent = "";
+  $("adminMembersList").replaceChildren();
+  $("adminManageMembers").disabled = false;
+}
+
+async function loadAdminMembers() {
+  if (!document.body.classList.contains("gmk-admin")) {
+    clearAdminMembers();
+    return;
+  }
+
+  const generation = ++adminMembersGeneration;
+  const panel = $("adminMembersPanel");
+  const status = $("adminMembersStatus");
+  const list = $("adminMembersList");
+  const button = $("adminManageMembers");
+
+  panel.hidden = false;
+  button.disabled = true;
+  list.replaceChildren();
+  status.textContent = "Loading membership records...";
+
+  try {
+    const token = await window.GMKAuth.getAccessToken();
+
+    if (generation !== adminMembersGeneration) return;
+
+    const response = await fetch(
+      "https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/api/admin/members",
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: "no-store"
+      }
+    );
+
+    const data = await response.json();
+
+    if (generation !== adminMembersGeneration) return;
+
+    if (!document.body.classList.contains("gmk-admin")) {
+      clearAdminMembers();
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error(data.error || "Unable to retrieve members.");
+    }
+
+    const members = data.members || [];
+
+    status.textContent = `${members.length} registered membership records.`;
+
+    for (const member of members) {
+      const card = document.createElement("div");
+      card.className = "panel";
+      card.style.marginTop = "12px";
+
+      const heading = document.createElement("h3");
+      heading.textContent = member.member_name || "Unnamed member";
+      card.appendChild(heading);
+
+      const details = [
+        ["Membership", member.approval_status || "pending"],
+        ["Email verified", member.email_verified ? "Yes" : "No"],
+        ["Role", member.is_admin ? "Administrator" :
+          member.is_moderator ? "Moderator" : "Member"],
+        ["Registered", member.registered_at ?
+          new Date(member.registered_at).toLocaleDateString() : "Unknown"],
+        ["Banned", member.banned ? "Yes" : "No"]
+      ];
+
+      for (const [label, value] of details) {
+        const row = document.createElement("p");
+        row.textContent = `${label}: ${value}`;
+        card.appendChild(row);
+      }
+
+      list.appendChild(card);
+    }
+  } catch (error) {
+    if (generation === adminMembersGeneration) {
+      list.replaceChildren();
+      status.textContent = error.message || "Unable to retrieve members.";
+    }
+  } finally {
+    if (generation === adminMembersGeneration) {
+      button.disabled = false;
+    }
+  }
+}
+
+$("adminManageMembers").addEventListener("click", loadAdminMembers);
+
+document.addEventListener("gmk:authenticated", clearAdminMembers);
+document.addEventListener("gmk:signed-out", clearAdminMembers);
