@@ -53,6 +53,17 @@ body.gmk-admin #view-admin.active[hidden] {
       </form>
       <div class="auth-switch-row" id="authSwitchRow"><span id="authSwitchText">New to the Keep?</span><button type="button" id="authSwitch">Create an account</button></div>
       <div class="auth-verify-access" id="authVerifyAccessRow"><button type="button" id="authOpenVerify">I already have a verification code</button></div>
+      <div id="authMembershipPanel" class="auth-form" hidden>
+  <p id="authMembershipMessage" role="status" aria-live="polite">
+    Your membership requires administrator approval.
+  </p>
+  <button class="auth-primary" id="authCheckApproval" type="button">
+    Check Approval Status
+  </button>
+  <button class="auth-back" id="authMembershipSignOut" type="button">
+    Sign Out
+  </button>
+</div>
       <div class="auth-message" id="authMessage" role="status" aria-live="polite" hidden></div>
       <p class="auth-connection" id="authConnectionNote">Connecting to the development authentication service…</p>
       <div class="auth-footnote">Email and password authentication · Email verification required</div>

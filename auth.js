@@ -66,40 +66,82 @@ async function refreshAdminStatus(user) {
       }
     );
 
-    if (!response.ok) return;
+    if (!response.ok) {
+      throw new Error('Unable to verify membership.');
+    }
 
     const data = await response.json();
 
-    if (generation !== adminCheckGeneration) return;
-    if (data.user?.id !== user?.id) return;
+    if (generation !== adminCheckGeneration) return null;
+    if (data.user?.id !== user?.id) return null;
 
-    document.body.classList.toggle(
-      'gmk-admin',
-      data.user?.isAdmin === true
-    );
+    return {
+      isAdmin: data.user?.isAdmin === true,
+      approvedMembership: data.user?.approvedMembership === true
+    };
+
   } catch {
-    if (generation === adminCheckGeneration) {
-      document.body.classList.remove('gmk-admin');
-    }
+    return null;
   }
 }
-function unlockForSignedInUser(user) {
-    void refreshAdminStatus(user);
+async function unlockForSignedInUser(user) {
+  document.body.classList.remove('gmk-authenticated', 'gmk-admin');
+  $auth('authGate').hidden = false;
+
+  const verification = refreshAdminStatus(user);
+  const generation = adminCheckGeneration;
+  const permissions = await verification;
+
+  if (generation !== adminCheckGeneration) return;
+
+  if (!permissions || !permissions.approvedMembership) {
+    document.dispatchEvent(new CustomEvent('gmk:signed-out'));
+
+    $auth('authForm').hidden = true;
+    $auth('authVerifyForm').hidden = true;
+    $auth('authSwitchRow').hidden = true;
+    $auth('authVerifyAccessRow').hidden = true;
+    $auth('authMembershipPanel').hidden = false;
+
+    $auth('authModeTitle').textContent = 'Membership Approval';
+    $auth('authModeCopy').textContent =
+      'Access to the Keep requires administrator approval.';
+
+    $auth('authMembershipMessage').textContent = permissions
+      ? 'Your membership is not currently approved.'
+      : 'Unable to verify membership. Please try again.';
+
+    const status = $auth('accountStatus');
+    if (status) status.textContent = 'ACCESS RESTRICTED';
+
+    return;
+  }
+
+  $auth('authMembershipPanel').hidden = true;
+
+  document.body.classList.toggle('gmk-admin', permissions.isAdmin);
   document.body.classList.add('gmk-authenticated');
+
   $auth('authGate').hidden = true;
+
   const label = user?.name || user?.email || 'Signed in';
   const badge = $auth('accountIdentity');
   if (badge) badge.textContent = label;
+
   const status = $auth('accountStatus');
   if (status) status.textContent = 'ACCOUNT CONNECTED';
-  document.dispatchEvent(new CustomEvent('gmk:authenticated', { detail: { user } }));
-}
 
+  document.dispatchEvent(new CustomEvent('gmk:authenticated', {
+    detail: { user }
+  }));
+}
 function lockForSignedOutUser() {
     adminCheckGeneration++;
   document.body.classList.remove('gmk-admin');
   document.body.classList.remove('gmk-authenticated');
   $auth('authGate').hidden = false;
+  $auth('authMembershipPanel').hidden = true;
+showAuthMode('signin');
   document.dispatchEvent(new CustomEvent('gmk:signed-out'));
   const status = $auth('accountStatus');
   if (status) status.textContent = 'SIGN IN REQUIRED';
@@ -115,7 +157,7 @@ async function refreshSession() {
   const session = result?.session || result;
   const user = session?.user || result?.user;
   if (user && session) {
-    unlockForSignedInUser(user);
+    await unlockForSignedInUser(user);
     return true;
   }
   return false;
@@ -125,8 +167,7 @@ async function initializeAuth() {
   try {
     const { createAuthClient } = await import('https://esm.sh/@neondatabase/auth@latest');
     authClient = createAuthClient(NEON_AUTH_URL);
-    await refreshSession();
-    if (!document.body.classList.contains('gmk-authenticated')) lockForSignedOutUser();
+    if (!await refreshSession()) lockForSignedOutUser();
     $auth('authConnectionNote').textContent = 'Connected to the Game Master’s Keep development authentication service.';
   } catch (error) {
     lockForSignedOutUser();
@@ -242,15 +283,36 @@ $auth('authBackToSignIn')?.addEventListener('click', () => {
   if (pendingVerificationEmail) $auth('authEmail').value = pendingVerificationEmail;
 });
 
-$auth('signOutButton')?.addEventListener('click', async () => {
+async function signOutCurrentUser() {
   if (!authClient) return;
   try {
-    await authClient.signOut();
+    unwrapError(await authClient.signOut());
     lockForSignedOutUser();
+    $auth('authMembershipPanel').hidden = true;
     showAuthMode('signin');
     authMessage('You have been signed out.', 'success');
   } catch (error) {
-    toast(error?.message || 'Could not sign out.');
+    authMessage(error?.message || 'Could not sign out.', 'error');
+  }
+}
+
+$auth('signOutButton')?.addEventListener('click', signOutCurrentUser);
+
+$auth('authMembershipSignOut')?.addEventListener('click', signOutCurrentUser);
+
+$auth('authCheckApproval')?.addEventListener('click', async () => {
+  const button = $auth('authCheckApproval');
+  button.disabled = true;
+  try {
+    if (!await refreshSession()) {
+      lockForSignedOutUser();
+      $auth('authMembershipPanel').hidden = true;
+      showAuthMode('signin');
+    }
+  } catch (error) {
+    authMessage(error?.message || 'Could not check approval status.', 'error');
+  } finally {
+    button.disabled = false;
   }
 });
 
