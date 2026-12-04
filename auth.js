@@ -300,21 +300,32 @@ $auth('signOutButton')?.addEventListener('click', signOutCurrentUser);
 
 $auth('authMembershipSignOut')?.addEventListener('click', signOutCurrentUser);
 
+
 $auth('authCheckApproval')?.addEventListener('click', async () => {
   const button = $auth('authCheckApproval');
   button.disabled = true;
+  button.textContent = 'Checking approval...';
+
   try {
+    authMessage('');
+
     if (!await refreshSession()) {
       lockForSignedOutUser();
       $auth('authMembershipPanel').hidden = true;
       showAuthMode('signin');
+    } else if (!$auth('authMembershipPanel').hidden) {
+      authMessage(
+        'Status checked. ' + $auth('authMembershipMessage').textContent
+      );
     }
   } catch (error) {
     authMessage(error?.message || 'Could not check approval status.', 'error');
   } finally {
     button.disabled = false;
+    button.textContent = 'Check Approval Status';
   }
 });
+
 
 showAuthMode('signin');
 
