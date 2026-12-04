@@ -2045,3 +2045,23 @@ body[data-universe="galaxy"] .auth-form label{color:#e4a197}
 body[data-universe="galaxy"] .auth-form input{border-color:#9a5c56;background:#0d111a}
 body[data-universe="galaxy"] .auth-primary{border-color:#e28b7d;background:linear-gradient(135deg,#df9386,#a84d4c);color:#1a0d10}
 @media(max-width:600px){.auth-gate{padding:14px}.auth-gate-card{padding:24px 20px}.account-identity{display:none}}
+
+
+/* Phase 4.3 — cloud campaign integration */
+.cloud-sync-panel { grid-column: 1 / -1; }
+.cloud-sync-panel > .eyebrow { color: #cfa74a; letter-spacing: .16em; font-size: .72rem; font-weight: 800; }
+.cloud-sync-actions { display: flex; flex-wrap: wrap; gap: .7rem; margin: 1rem 0; }
+.cloud-sync-actions button { min-height: 42px; }
+.cloud-sync-actions button:disabled { opacity: .48; cursor: not-allowed; }
+.cloud-sync-status { border-left: 3px solid #718096; padding: .65rem .85rem; background: rgba(255,255,255,.045); margin: .8rem 0; }
+.cloud-sync-status[data-kind="success"] { border-color: #35b987; }
+.cloud-sync-status[data-kind="warning"] { border-color: #cfa74a; }
+.cloud-sync-status[data-kind="error"] { border-color: #d96b62; }
+@media (max-width: 700px) {
+  .cloud-sync-actions { flex-direction: column; }
+  .cloud-sync-actions button { width: 100%; }
+}
+/* Membership approval and authentication visibility */
+.auth-gate [hidden] {
+  display: none !important;
+}
