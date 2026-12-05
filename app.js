@@ -1459,6 +1459,126 @@ function switchCampaignAccount(user) {
 }
 document.addEventListener("gmk:authenticated", event => switchCampaignAccount(event.detail?.user));
 document.addEventListener("gmk:signed-out", () => switchCampaignAccount(null));
+// Administrator campaign management
+let adminCampaignGeneration = 0;
+
+function clearAdminCampaigns() {
+    adminCampaignGeneration++;
+
+    $("adminCampaignPanel").hidden = true;
+    $("adminCampaignStatus").textContent = "";
+    $("adminCampaignList").replaceChildren();
+    $("adminManageCampaigns").disabled = false;
+    $("adminRefreshCampaigns").disabled = false;
+}
+
+async function loadAdminCampaigns() {
+    if (!document.body.classList.contains("gmk-admin")) {
+        clearAdminCampaigns();
+        return;
+    }
+
+    const generation = ++adminCampaignGeneration;
+    const panel = $("adminCampaignPanel");
+    const status = $("adminCampaignStatus");
+    const list = $("adminCampaignList");
+    const button = $("adminManageCampaigns");
+    const refresh = $("adminRefreshCampaigns");
+
+    panel.hidden = false;
+    button.disabled = true;
+    refresh.disabled = true;
+    list.replaceChildren();
+    status.textContent = "Loading campaigns...";
+
+    try {
+        const token = await window.GMKAuth.getAccessToken();
+
+        if (generation !== adminCampaignGeneration) return;
+
+        const response = await fetch(
+            "https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/api/campaigns/manageable",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                cache: "no-store"
+            }
+        );
+
+        const data = await response.json();
+
+        if (generation !== adminCampaignGeneration) return;
+
+        if (!document.body.classList.contains("gmk-admin")) {
+            clearAdminCampaigns();
+            return;
+        }
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load campaigns.");
+        }
+
+        const records = data.campaigns || [];
+
+        status.textContent =
+            `${records.length} manageable campaigns.`;
+
+        for (const campaign of records) {
+            const card = document.createElement("div");
+            card.className = "panel";
+            card.style.marginTop = "12px";
+
+            const heading = document.createElement("h3");
+            heading.textContent =
+                campaign.campaign_name || "Unnamed campaign";
+
+            card.appendChild(heading);
+
+            const details = [
+                ["Universe", campaign.universe],
+                ["Owner", campaign.owner_name],
+                ["Status", campaign.campaign_status],
+                ["Management role", campaign.management_role],
+                ["Can invite players", campaign.can_invite_players ? "Yes" : "No"],
+                ["Can invite DMs", campaign.can_invite_dms ? "Yes" : "No"]
+            ];
+
+            for (const [label, value] of details) {
+                const line = document.createElement("p");
+                line.textContent = `${label}: ${value || "Unknown"}`;
+                card.appendChild(line);
+            }
+
+            list.appendChild(card);
+        }
+    } catch (error) {
+        if (generation === adminCampaignGeneration) {
+            status.textContent = error.message;
+        }
+    } finally {
+        if (generation === adminCampaignGeneration) {
+            button.disabled = false;
+            refresh.disabled = false;
+        }
+    }
+}
+
+$("adminManageCampaigns").addEventListener(
+    "click", loadAdminCampaigns
+);
+
+$("adminRefreshCampaigns").addEventListener(
+    "click", loadAdminCampaigns
+);
+
+document.addEventListener(
+    "gmk:authenticated", clearAdminCampaigns
+);
+
+document.addEventListener(
+    "gmk:signed-out", clearAdminCampaigns
+);
 // Administrator membership management
 let adminMembersGeneration = 0;
 

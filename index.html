@@ -769,7 +769,20 @@ body.gmk-admin #view-admin.active[hidden] {
     <div class="panel">
       <h3>Campaign Management</h3>
       <p>Oversee campaigns, memberships and invitations.</p>
-      <button class="secondary-btn" disabled>Manage Campaigns</button>
+      <button id="adminManageCampaigns" class="secondary-btn" type="button">Manage Campaigns</button>
+      <div id="adminCampaignPanel" hidden>
+    <h3>Manage Campaigns</h3>
+
+    <p id="adminCampaignStatus" role="status"></p>
+
+    <button id="adminRefreshCampaigns"
+            class="secondary-btn"
+            type="button">
+        Refresh Campaigns
+    </button>
+
+    <div id="adminCampaignList"></div>
+</div>
     </div>
 
     <div class="panel">
