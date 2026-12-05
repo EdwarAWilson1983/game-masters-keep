@@ -1549,7 +1549,18 @@ async function loadAdminCampaigns() {
                 line.textContent = `${label}: ${value || "Unknown"}`;
                 card.appendChild(line);
             }
+if (campaign.can_invite_players || campaign.can_invite_dms) {
+    const inviteButton = document.createElement("button");
+    inviteButton.className = "secondary-btn";
+    inviteButton.type = "button";
+    inviteButton.textContent = "Invite Members";
 
+    inviteButton.addEventListener("click", () => {
+        openCampaignInvitation(campaign, card, generation);
+    });
+
+    card.appendChild(inviteButton);
+}
             list.appendChild(card);
         }
     } catch (error) {
@@ -1579,6 +1590,195 @@ document.addEventListener(
 document.addEventListener(
     "gmk:signed-out", clearAdminCampaigns
 );
+async function openCampaignInvitation(campaign, card, generation) {
+    const isCurrent = () =>
+        generation === adminCampaignGeneration &&
+        document.body.classList.contains("gmk-admin") &&
+        card.isConnected;
+
+    if (!isCurrent()) return;
+
+    if (card.querySelector(".gmk-invitation-form")) return;
+
+    const panel = document.createElement("div");
+    panel.className = "gmk-invitation-form panel";
+    panel.style.marginTop = "12px";
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Invite a Member";
+
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.textContent = "Loading eligible members...";
+
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "secondary-btn";
+    close.textContent = "Close";
+    close.addEventListener("click", () => panel.remove());
+
+    panel.append(heading, status, close);
+    card.appendChild(panel);
+
+    try {
+        const token = await window.GMKAuth.getAccessToken();
+
+        if (!isCurrent() || !panel.isConnected) return;
+
+        const response = await fetch(
+            "https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/api/campaigns/eligible-invitees?campaignId=" +
+            encodeURIComponent(campaign.campaign_id),
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                cache: "no-store"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!isCurrent() || !panel.isConnected) return;
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load eligible members.");
+        }
+
+        const members = data.members || [];
+
+        if (!members.length) {
+            status.textContent = "No eligible members available.";
+            return;
+        }
+
+        const memberLabel = document.createElement("label");
+        memberLabel.textContent = "Select member";
+
+        const memberSelect = document.createElement("select");
+        memberSelect.className = "gmk-invite-member";
+
+        for (const member of members) {
+            const option = document.createElement("option");
+            option.value = member.user_id;
+            option.textContent = member.member_name;
+            memberSelect.appendChild(option);
+        }
+
+        memberLabel.appendChild(memberSelect);
+
+        const roleLabel = document.createElement("label");
+        roleLabel.textContent = "Campaign role";
+
+        const roleSelect = document.createElement("select");
+        roleSelect.className = "gmk-invite-role";
+
+        if (campaign.can_invite_players) {
+            roleSelect.add(new Option("Player", "player"));
+        }
+
+        if (campaign.can_invite_dms) {
+            roleSelect.add(new Option("Dungeon Master", "dm"));
+        }
+
+        roleLabel.appendChild(roleSelect);
+
+        const send = document.createElement("button");
+        send.type = "button";
+        send.className = "secondary-btn";
+        send.textContent = "Send Invitation";
+        send.disabled = false;
+
+send.addEventListener("click", async () => {
+    if (!isCurrent() || !panel.isConnected || send.disabled) return;
+
+    const userId = memberSelect.value;
+    const role = roleSelect.value;
+    const memberName =
+        memberSelect.options[memberSelect.selectedIndex]?.textContent;
+
+    if (!userId || !["player", "dm"].includes(role)) return;
+
+    const roleName = role === "dm" ? "Dungeon Master" : "Player";
+
+    if (!window.confirm(
+        `Invite ${memberName} to ${campaign.campaign_name} as ${roleName}?`
+    )) return;
+
+    send.disabled = true;
+    memberSelect.disabled = true;
+    roleSelect.disabled = true;
+    close.disabled = true;
+
+    status.textContent = "Sending invitation...";
+
+    let invitationSent = false;
+
+    try {
+        const token = await window.GMKAuth.getAccessToken();
+
+        if (!isCurrent() || !panel.isConnected) return;
+
+        const response = await fetch(
+            "https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/api/campaigns/invitations/create",
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    campaignId: campaign.campaign_id,
+                    userId: userId,
+                    role: role
+                }),
+                cache: "no-store"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!isCurrent() || !panel.isConnected) return;
+
+        if (!response.ok || data.success !== true) {
+            throw new Error(data.error || "Unable to send invitation.");
+        }
+
+        invitationSent = true;
+
+        status.textContent =
+            `Invitation successfully sent to ${memberName} as ${roleName}.`;
+
+        send.textContent = "Invitation Sent";
+
+    } catch (error) {
+        if (isCurrent() && panel.isConnected) {
+            status.textContent = error.message;
+        }
+    } finally {
+        if (isCurrent() && panel.isConnected) {
+            close.disabled = false;
+
+            if (!invitationSent) {
+                send.disabled = false;
+                memberSelect.disabled = false;
+                roleSelect.disabled = false;
+            }
+        }
+    }
+});
+
+        status.textContent = `${members.length} eligible members.`;
+
+        panel.insertBefore(memberLabel, close);
+        panel.insertBefore(roleLabel, close);
+        panel.insertBefore(send, close);
+
+    } catch (error) {
+        if (isCurrent() && panel.isConnected) {
+            status.textContent = error.message;
+        }
+    }
+}
 // Administrator membership management
 let adminMembersGeneration = 0;
 
