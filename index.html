@@ -99,6 +99,7 @@ body.gmk-admin #view-admin.active[hidden] {
       </nav>
       <div class="sidebar-bottom">
         <div class="local-status"><span class="status-dot"></span><div><strong>Local workspace</strong><small>Your demo data stays in this browser</small></div></div>
+        <button class="nav-item" data-view="invitations"><span>✉</span> Campaign Invitations</button>
         <button class="nav-item admin-only" data-view="admin" hidden><span>⚙</span> Admin Tools</button>
         <button class="nav-item" data-view="settings"><span>⚙</span> Settings & Backup</button>
         <div class="version">PROTOTYPE 1.0 · NO SUBSCRIPTION</div>
@@ -721,6 +722,40 @@ body.gmk-admin #view-admin.active[hidden] {
         <p class="fine-print">Files are hosted by your GitHub Pages site. This catalog is saved locally in this browser; export it periodically as a backup. Do not upload private or sensitive material to a public repository.</p>
       </section>
 
+<section class="page-view" id="view-invitations">
+    <div class="page-heading">
+        <div>
+            <div class="eyebrow">GAME MASTER'S KEEP COMMUNITY</div>
+            <h1>Campaign Invitations</h1>
+            <p>Manage your campaign invitations and memberships.</p>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h3>Incoming Invitations</h3>
+        <p>Review invitations to join campaigns as a Player or Dungeon Master.</p>
+
+        <button class="secondary-btn" id="refreshCampaignInvitations" type="button">
+            Refresh Invitations
+        </button>
+
+        <p id="campaignInvitationStatus" role="status"></p>
+        <div id="incomingCampaignInvitations"></div>
+    </div>
+
+    <div class="panel" style="margin-top: 16px;">
+        <h3>Sent Invitations</h3>
+        <p>Track invitations you have sent to other members.</p>
+        <div id="sentCampaignInvitations"></div>
+    </div>
+
+    <div class="panel" style="margin-top: 16px;">
+        <h3>Joined Campaigns</h3>
+        <p>Campaigns you have joined as a Player or Dungeon Master.</p>
+        <div id="joinedCampaignsStatus" role="status"></div>
+        <div id="joinedCampaignsList"></div>
+    </div>
+</section>
 <section class="page-view admin-only" id="view-admin" hidden>
   <div class="page-heading">
     <div>

@@ -86,6 +86,10 @@ function showView(view){
   document.querySelectorAll(".page-view").forEach(v=>v.classList.toggle("active",v.id==="view-"+view));
   document.querySelectorAll(".nav-item[data-view]").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
   $("pageName").textContent=({admin:"Admin Tools",dashboard:"Headquarters",command:"DM Command Center",campaigns:"Campaigns",characters:"Characters & NPCs",bestiary:"Bestiary & NPC Dossiers",spellgear:"Spellbook & Equipment",sessions:"Chronicle Room",adventures:"Adventure Builder",world:"World & Factions",library:"Rules Library",tools:"Game Tools",dmtoolkit:"Dungeon Master’s Toolkit",settings:"Settings & Backup",artwork:"Visual Creation Studio",archives:"Library & Archives"})[view]||view;
+  if (view === "invitations") {
+    $("pageName").textContent = "Campaign Invitations";
+    loadCampaignInvitations();
+}
   if(view==="command")renderCommandCenter();
   if(view==="adventures")renderAdventureWorkspace();
   if(view==="world")renderWorldWorkspace();
@@ -1775,6 +1779,409 @@ send.addEventListener("click", async () => {
 
     } catch (error) {
         if (isCurrent() && panel.isConnected) {
+            status.textContent = error.message;
+        }
+    }
+}
+// Campaign invitation inbox
+let campaignInboxGeneration = 0;
+
+function clearCampaignInbox() {
+    campaignInboxGeneration++;
+
+    $("incomingCampaignInvitations").replaceChildren();
+    $("sentCampaignInvitations").replaceChildren();
+    $("joinedCampaignsList").replaceChildren();
+
+    $("campaignInvitationStatus").textContent = "";
+    $("joinedCampaignsStatus").textContent = "";
+
+    $("refreshCampaignInvitations").disabled = false;
+}
+
+async function loadCampaignInvitations() {
+    clearCampaignInbox();
+
+    if (!document.body.classList.contains("gmk-authenticated")) {
+        return;
+    }
+
+    const generation = campaignInboxGeneration;
+    const status = $("campaignInvitationStatus");
+    const refresh = $("refreshCampaignInvitations");
+
+    const isCurrent = () =>
+        generation === campaignInboxGeneration &&
+        document.body.classList.contains("gmk-authenticated");
+
+    refresh.disabled = true;
+    status.textContent = "Loading campaign invitations...";
+
+    try {
+        const token = await window.GMKAuth.getAccessToken();
+
+        if (!isCurrent()) return;
+
+        const response = await fetch(
+            "https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/api/campaigns/invitations",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                cache: "no-store"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!isCurrent()) return;
+
+        if (!response.ok) {
+            throw new Error(
+                data.error || "Unable to retrieve invitations."
+            );
+        }
+
+        const invitations = data.invitations || [];
+
+        status.textContent =
+            `${invitations.length} campaign invitation records.`;
+
+        renderCampaignInvitations(invitations, generation);
+        await loadJoinedCampaigns(generation);
+
+    } catch (error) {
+        if (isCurrent()) {
+            status.textContent = error.message;
+        }
+    } finally {
+        if (isCurrent()) {
+            refresh.disabled = false;
+        }
+    }
+}
+
+$("refreshCampaignInvitations").addEventListener(
+    "click", loadCampaignInvitations
+);
+
+document.addEventListener(
+    "gmk:authenticated", clearCampaignInbox
+);
+
+document.addEventListener(
+    "gmk:signed-out", clearCampaignInbox
+);
+function renderCampaignInvitations(invitations, generation) {
+    if (generation !== campaignInboxGeneration) return;
+
+    const incoming = $("incomingCampaignInvitations");
+    const sent = $("sentCampaignInvitations");
+
+    incoming.replaceChildren();
+    sent.replaceChildren();
+
+    let incomingCount = 0;
+    let sentCount = 0;
+
+    for (const invitation of invitations) {
+        const direction = invitation.invitation_direction;
+
+        if (!["incoming", "outgoing"].includes(direction)) {
+            continue;
+        }
+
+        const isIncoming = direction === "incoming";
+        const container = isIncoming ? incoming : sent;
+
+        if (isIncoming) {
+            incomingCount++;
+        } else {
+            sentCount++;
+        }
+
+        const card = document.createElement("div");
+        card.className = "panel";
+        card.style.marginTop = "12px";
+
+        const heading = document.createElement("h3");
+        heading.textContent =
+            invitation.campaign_name || "Unnamed campaign";
+
+        card.appendChild(heading);
+
+        const roleName =
+            invitation.invited_role === "dm"
+                ? "Dungeon Master"
+                : "Player";
+
+        const details = [
+            [
+                isIncoming ? "Invited by" : "Invited member",
+                isIncoming
+                    ? invitation.inviter_name
+                    : invitation.recipient_name
+            ],
+            ["Campaign role", roleName],
+            ["Status", invitation.invitation_status],
+            [
+                "Sent",
+                new Date(invitation.created_at).toLocaleString()
+            ],
+            [
+                "Expires",
+                new Date(invitation.expires_at).toLocaleString()
+            ]
+        ];
+
+        for (const [label, value] of details) {
+            const line = document.createElement("p");
+            line.textContent = `${label}: ${value || "Unknown"}`;
+            card.appendChild(line);
+        }
+if (invitation.invitation_status === "pending") {
+    const actions = document.createElement("div");
+    actions.style.display = "flex";
+    actions.style.flexWrap = "wrap";
+    actions.style.gap = "8px";
+    actions.style.marginTop = "12px";
+
+    const options = isIncoming
+        ? [
+            ["Accept Invitation", "accept"],
+            ["Decline Invitation", "decline"]
+        ]
+        : [
+            ["Cancel Invitation", "cancel"]
+        ];
+
+    for (const [label, action] of options) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "secondary-btn";
+        button.textContent = label;
+
+        button.addEventListener("click", () => {
+            respondToCampaignInvitation(
+                invitation,
+                action,
+                generation,
+                actions
+            );
+        });
+
+        actions.appendChild(button);
+    }
+
+    card.appendChild(actions);
+}
+        container.appendChild(card);
+    }
+
+    if (!incomingCount) {
+        incoming.textContent = "No incoming invitations.";
+    }
+
+    if (!sentCount) {
+        sent.textContent = "No sent invitations.";
+    }
+}
+async function respondToCampaignInvitation(
+    invitation,
+    action,
+    generation,
+    actions
+) {
+    const isCurrent = () =>
+        generation === campaignInboxGeneration &&
+        document.body.classList.contains("gmk-authenticated") &&
+        actions.isConnected;
+
+    if (!isCurrent()) return;
+
+    if (!["accept", "decline", "cancel"].includes(action)) return;
+
+    const buttons = Array.from(
+        actions.querySelectorAll("button")
+    );
+
+    if (buttons.some(button => button.disabled)) return;
+
+    const messages = {
+        accept: "Accept the invitation to",
+        decline: "Decline the invitation to",
+        cancel: "Cancel the invitation for"
+    };
+
+    if (!window.confirm(
+        `${messages[action]} ${invitation.campaign_name}?`
+    )) return;
+
+    const status = $("campaignInvitationStatus");
+    const refresh = $("refreshCampaignInvitations");
+
+    buttons.forEach(button => {
+        button.disabled = true;
+    });
+
+    refresh.disabled = true;
+    status.textContent = "Processing invitation...";
+
+    try {
+        const token = await window.GMKAuth.getAccessToken();
+
+        if (!isCurrent()) return;
+
+        const endpoint = action === "cancel"
+            ? "/api/campaigns/invitations/cancel"
+            : "/api/campaigns/invitations/respond";
+
+        const payload = {
+            invitationId: invitation.invitation_id
+        };
+
+        if (action !== "cancel") {
+            payload.accept = action === "accept";
+        }
+
+        const response = await fetch(
+            "https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech" +
+            endpoint,
+            {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(payload),
+                cache: "no-store"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!isCurrent()) return;
+
+        if (!response.ok || data.success !== true) {
+            throw new Error(
+                data.error || "Unable to process invitation."
+            );
+        }
+
+        await loadCampaignInvitations();
+
+    } catch (error) {
+        if (isCurrent()) {
+            status.textContent = error.message;
+        }
+    } finally {
+        if (isCurrent()) {
+            buttons.forEach(button => {
+                button.disabled = false;
+            });
+
+            refresh.disabled = false;
+        }
+    }
+}
+async function loadJoinedCampaigns(generation) {
+    const status = $("joinedCampaignsStatus");
+    const list = $("joinedCampaignsList");
+
+    const isCurrent = () =>
+        generation === campaignInboxGeneration &&
+        document.body.classList.contains("gmk-authenticated");
+
+    if (!isCurrent()) return;
+
+    list.replaceChildren();
+    status.textContent = "Loading joined campaigns...";
+
+    try {
+        const token = await window.GMKAuth.getAccessToken();
+
+        if (!isCurrent()) return;
+
+        const response = await fetch(
+            "https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/api/campaigns/joined",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                cache: "no-store"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!isCurrent()) return;
+
+        if (!response.ok) {
+            throw new Error(
+                data.error || "Unable to retrieve joined campaigns."
+            );
+        }
+
+        const campaigns = data.campaigns || [];
+
+        status.textContent =
+            `${campaigns.length} joined campaigns.`;
+
+        if (!campaigns.length) {
+            list.textContent = "You have not joined any campaigns.";
+            return;
+        }
+
+        const universeNames = {
+            puma: "The Chronicles of Puma",
+            starfleet: "Starfleet Command",
+            galactic_adventures: "Galactic Adventures"
+        };
+
+        for (const campaign of campaigns) {
+            const card = document.createElement("div");
+            card.className = "panel";
+            card.style.marginTop = "12px";
+
+            const heading = document.createElement("h3");
+            heading.textContent =
+                campaign.campaign_name || "Unnamed campaign";
+
+            card.appendChild(heading);
+
+            const details = [
+                [
+                    "Universe",
+                    universeNames[campaign.universe] ||
+                    campaign.universe
+                ],
+                ["Owner", campaign.owner_name],
+                ["Status", campaign.campaign_status],
+                [
+                    "Your role",
+                    campaign.member_role === "dm"
+                        ? "Dungeon Master"
+                        : campaign.member_role === "player"
+                            ? "Player"
+                            : campaign.member_role
+                ],
+                [
+                    "Joined",
+                    new Date(campaign.joined_at).toLocaleString()
+                ]
+            ];
+
+            for (const [label, value] of details) {
+                const line = document.createElement("p");
+                line.textContent = `${label}: ${value || "Unknown"}`;
+                card.appendChild(line);
+            }
+
+            list.appendChild(card);
+        }
+
+    } catch (error) {
+        if (isCurrent()) {
             status.textContent = error.message;
         }
     }
