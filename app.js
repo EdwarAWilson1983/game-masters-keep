@@ -185,15 +185,14 @@ function render(){
     recent.innerHTML=visibleCampaigns.slice(0,2).map(c=>campaignMarkup(c)).join("");
   }
   const q=($("campaignSearch")?.value||"").trim().toLowerCase();
-  const universe=currentUniverse;
-  if($("campaignUniverseFilter"))$("campaignUniverseFilter").value=currentUniverse;
+  const universe=$("campaignUniverseFilter")?.value||"all";
   const status=$("campaignStatusFilter")?.value||"all";
   const sort=$("campaignSort")?.value||"newest";
   let filtered=campaigns.filter(c=>(c.name+" "+c.premise+" "+c.universe).toLowerCase().includes(q));
   if(universe!=="all")filtered=filtered.filter(c=>c.universe===universe);
   if(status!=="all")filtered=filtered.filter(c=>c.status===status);
   filtered.sort((a,b)=>sort==="name"?a.name.localeCompare(b.name):sort==="oldest"?new Date(a.created)-new Date(b.created):new Date(b.created)-new Date(a.created));
-  $("campaignTotal").textContent=`${filtered.length} of ${count} campaign${count===1?"":"s"}`;
+  $("campaignTotal").textContent=`${filtered.length} of ${campaigns.length} campaign${campaigns.length===1?"":"s"}`;
   $("campaignGrid").innerHTML=filtered.length?filtered.map(c=>campaignMarkup(c)).join(""):'<div class="placeholder-panel"><div class="placeholder-icon">✦</div><h2>No campaigns found</h2><p>Try changing your search or filters, or create a new campaign.</p></div>';
 }
 
