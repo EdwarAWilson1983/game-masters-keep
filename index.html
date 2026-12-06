@@ -253,12 +253,21 @@ body.gmk-admin #view-admin.active[hidden] {
             <section class="command-panel"><div class="command-panel-head"><h2>Campaign briefing</h2><span class="tag">OVERVIEW</span></div><p id="cmdPremise" class="command-premise"></p><div class="command-facts" id="cmdFacts"></div></section>
             <section class="command-panel"><div class="command-panel-head"><h2>Quick access</h2><span class="tag">TOOLS</span></div><div class="command-shortcuts"><button data-command-go="sessions">Session records</button><button data-command-go="adventures">Adventure builder</button><button data-command-go="world">World & factions</button><button data-command-go="bestiary">Bestiary & NPCs</button><button data-command-go="spellgear">Spellbook & equipment</button><button data-command-go="archives">Library & archives</button></div></section>
             <section class="command-panel"><div class="command-panel-head"><h2>Recent sessions</h2><button class="text-btn" data-command-go="sessions">Open sessions →</button></div><div id="cmdRecentSessions" class="command-list"></div></section>
-            <select id="campaignUniverseFilter" aria-label="Filter by universe">
-    <option value="all">All Universes</option>
-    <option value="fantasy">The Chronicles of Puma</option>
-    <option value="starfleet">Starfleet Command</option>
-    <option value="galaxy">Galactic Adventures</option>
-</select>
+            <section class="command-panel"><div class="command-panel-head"><h2>Adventure threads</h2><button class="text-btn" data-command-go="adventures">Open adventures →</button></div><div id="cmdAdventureThreads" class="command-list"></div></section>
+            <section class="command-panel command-wide"><div class="command-panel-head"><h2>World & faction highlights</h2><button class="text-btn" data-command-go="world">Open atlas →</button></div><div id="cmdWorldHighlights" class="command-list"></div></section>
+          </div>
+        </div>
+      </section>
+      <section class="page-view" id="view-campaigns">
+        <div class="page-heading"><div><div class="eyebrow">BUILD YOUR WORLDS</div><h1>Campaigns</h1><p>Keep every adventure, setting and story in one place.</p></div><button class="primary-btn" id="newCampaign">＋ New campaign</button></div>
+        <div class="campaign-toolbar">
+          <input id="campaignSearch" type="search" placeholder="Search campaigns…" aria-label="Search campaigns">
+          <select id="campaignUniverseFilter" aria-label="Filter by universe">
+            <option value="all">All universes</option>
+            <option value="fantasy">The Chronicles of Puma</option>
+            <option value="starfleet">Starfleet Command</option>
+            <option value="galaxy">Galactic Adventures</option>
+          </select>
           <select id="campaignStatusFilter" aria-label="Filter by status">
             <option value="all">All statuses</option>
             <option value="active">Active</option>
