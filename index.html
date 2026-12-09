@@ -730,7 +730,17 @@ body.gmk-admin #view-admin.active[hidden] {
             <p>Manage your campaign invitations and memberships.</p>
         </div>
     </div>
+    <div class="panel" style="margin-bottom: 16px;">
+      <h3>Manage My Campaigns</h3>
+      <p>Manage campaigns you own or are authorized to oversee.</p>
 
+      <button class="secondary-btn" id="refreshMyCampaigns" type="button">
+        Load My Campaigns
+      </button>
+
+      <p id="myCampaignsStatus" role="status"></p>
+      <div id="myCampaignsList"></div>
+    </div>
     <div class="panel">
         <h3>Incoming Invitations</h3>
         <p>Review invitations to join campaigns as a Player or Dungeon Master.</p>
