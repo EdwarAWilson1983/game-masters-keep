@@ -1593,11 +1593,156 @@ document.addEventListener(
 document.addEventListener(
     "gmk:signed-out", clearAdminCampaigns
 );
-async function openCampaignInvitation(campaign, card, generation) {
+let myCampaignGeneration = 0;
+function clearMyCampaigns() {
+    myCampaignGeneration++;
+
+    $("myCampaignsStatus").textContent = "";
+    $("myCampaignsList").replaceChildren();
+    $("refreshMyCampaigns").disabled = false;
+}
+
+document.addEventListener(
+    "gmk:authenticated", clearMyCampaigns
+);
+
+document.addEventListener(
+    "gmk:signed-out", clearMyCampaigns
+    );
+    function renderMyCampaignCard(campaign, list, generation) {
+    const card = document.createElement("div");
+    card.className = "panel";
+    card.style.marginTop = "12px";
+
+    const heading = document.createElement("h3");
+    heading.textContent =
+        campaign.campaign_name || "Unnamed campaign";
+
+    card.appendChild(heading);
+
+    const details = [
+        ["Universe", campaign.universe],
+        ["Owner", campaign.owner_name],
+        ["Status", campaign.campaign_status],
+        ["Management role",
+            campaign.management_role === "owner"
+                ? "Owner"
+                : "Dungeon Master"],
+        ["Can invite players",
+            campaign.can_invite_players ? "Yes" : "No"],
+        ["Can invite DMs",
+            campaign.can_invite_dms ? "Yes" : "No"]
+    ];
+
+    for (const [label, value] of details) {
+        const line = document.createElement("p");
+        line.textContent = `${label}: ${value || "Unknown"}`;
+        card.appendChild(line);
+    }
+
+    if (campaign.can_invite_players === true ||
+        campaign.can_invite_dms === true) {
+
+        const inviteButton = document.createElement("button");
+        inviteButton.className = "secondary-btn";
+        inviteButton.type = "button";
+        inviteButton.textContent = "Invite Members";
+
+        inviteButton.addEventListener("click", () => {
+            openCampaignInvitation(
+                campaign, card, generation, "member"
+            );
+        });
+
+        card.appendChild(inviteButton);
+    }
+
+    list.appendChild(card);
+}
+$("refreshMyCampaigns").addEventListener(
+    "click", loadMyCampaigns
+);
+    async function loadMyCampaigns() {
+    if (!document.body.classList.contains("gmk-authenticated")) {
+        clearMyCampaigns();
+        return;
+    }
+
+    const generation = ++myCampaignGeneration;
+    const status = $("myCampaignsStatus");
+    const list = $("myCampaignsList");
+    const button = $("refreshMyCampaigns");
+
     const isCurrent = () =>
-        generation === adminCampaignGeneration &&
-        document.body.classList.contains("gmk-admin") &&
-        card.isConnected;
+        generation === myCampaignGeneration &&
+        document.body.classList.contains("gmk-authenticated");
+
+    button.disabled = true;
+    list.replaceChildren();
+    status.textContent = "Loading your campaigns...";
+
+    try {
+        const token = await window.GMKAuth.getAccessToken();
+
+        if (!isCurrent()) return;
+
+        const response = await fetch(
+            "https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/api/campaigns/manageable",
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                cache: "no-store"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!isCurrent()) return;
+
+        if (!response.ok) {
+            throw new Error(
+                data.error || "Unable to load your campaigns."
+            );
+        }
+
+        const records = (data.campaigns || []).filter(
+            campaign =>
+                campaign.management_role === "owner" ||
+                campaign.management_role === "dm"
+        );
+
+        status.textContent =
+            `${records.length} manageable campaigns.`;
+
+        for (const campaign of records) {
+            renderMyCampaignCard(campaign, list, generation);
+        }
+
+    } catch (error) {
+        if (isCurrent()) {
+            status.textContent = error.message;
+        }
+    } finally {
+        if (isCurrent()) {
+            button.disabled = false;
+        }
+    }
+}
+
+async function openCampaignInvitation(campaign, card, generation, scope = "admin") {
+    const isCurrent = () =>
+        card.isConnected &&
+        document.body.classList.contains("gmk-authenticated") &&
+        (
+            scope === "admin"
+                ? generation === adminCampaignGeneration &&
+                  document.body.classList.contains("gmk-admin")
+                : scope === "member" &&
+                  generation === myCampaignGeneration &&
+                  (campaign.can_invite_players === true ||
+                   campaign.can_invite_dms === true)
+        );
 
     if (!isCurrent()) return;
 
