@@ -1564,6 +1564,17 @@ if (campaign.can_invite_players || campaign.can_invite_dms) {
 
     card.appendChild(inviteButton);
 }
+const adminMembersButton = document.createElement("button");
+adminMembersButton.className = "secondary-btn";
+adminMembersButton.type = "button";
+adminMembersButton.textContent = "Manage Members";
+adminMembersButton.style.marginLeft = "8px";
+
+adminMembersButton.addEventListener("click", () => {
+    openCampaignMembers(campaign, card, generation, "admin");
+});
+
+card.appendChild(adminMembersButton);
             list.appendChild(card);
         }
     } catch (error) {
@@ -1656,7 +1667,18 @@ document.addEventListener(
 
         card.appendChild(inviteButton);
     }
+    const membersButton = document.createElement("button");
+    membersButton.className = "secondary-btn";
+    membersButton.type = "button";
+    membersButton.textContent = "Manage Members";
+    membersButton.style.marginLeft = "8px";
 
+    membersButton.addEventListener("click", () => {
+        openCampaignMembers(campaign, card, generation, "member");
+    });
+
+    card.appendChild(membersButton);
+    
     list.appendChild(card);
 }
 $("refreshMyCampaigns").addEventListener(
@@ -1729,7 +1751,187 @@ $("refreshMyCampaigns").addEventListener(
         }
     }
 }
+async function openCampaignMembers(campaign, card, generation, scope) {
+    const isCurrent = () =>
+        card.isConnected &&
+        document.body.classList.contains("gmk-authenticated") &&
+        (scope === "admin"
+            ? generation === adminCampaignGeneration &&
+              document.body.classList.contains("gmk-admin")
+            : scope === "member" &&
+              generation === myCampaignGeneration);
 
+    if (!isCurrent()) return;
+
+    const existing = card.querySelector(".gmk-members-panel");
+
+    if (existing) {
+        existing.remove();
+        return;
+    }
+
+    const panel = document.createElement("div");
+    panel.className = "panel gmk-members-panel";
+    panel.style.marginTop = "12px";
+    card.appendChild(panel);
+
+    const heading = document.createElement("h3");
+    heading.textContent = "Campaign Members";
+    panel.appendChild(heading);
+
+    const status = document.createElement("p");
+    status.setAttribute("role", "status");
+    status.textContent = "Loading campaign members...";
+    panel.appendChild(status);
+
+    try {
+        const token = await window.GMKAuth.getAccessToken();
+
+        if (!isCurrent() || !panel.isConnected) return;
+
+        const base = "https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech";
+
+        const response = await fetch(
+            base + "/api/campaigns/members?campaignId=" +
+            encodeURIComponent(campaign.campaign_id),
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`
+                },
+                cache: "no-store"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!isCurrent() || !panel.isConnected) return;
+
+        if (!response.ok) {
+            throw new Error(data.error || "Unable to load members.");
+        }
+
+        const members = data.members || [];
+
+        status.textContent = `${members.length} campaign member(s).`;
+
+        for (const member of members) {
+            const line = document.createElement("p");
+
+            const role = {
+                owner: "Owner",
+                dm: "Dungeon Master",
+                player: "Player"
+            }[member.member_role] || "Unknown";
+
+            line.textContent = `${member.member_name} — ${role}`;
+            line.style.margin = "6px 0";
+
+            const canChangeRole =
+    scope === "admin" ||
+    campaign.management_role === "owner";
+
+const canRemove =
+    canChangeRole ||
+    (campaign.management_role === "dm" &&
+     member.member_role === "player");
+
+const addAction = (label, action, payload) => {
+    const button = document.createElement("button");
+    button.className = "secondary-btn";
+    button.type = "button";
+    button.textContent = label;
+    button.style.marginLeft = "8px";
+    button.style.marginTop = "4px";
+
+    button.addEventListener("click", async () => {
+        if (!isCurrent() || !panel.isConnected) return;
+        if (panel.dataset.busy === "true") return;
+
+        if (!window.confirm(
+            `${label}: ${member.member_name}?`
+        )) return;
+
+        panel.dataset.busy = "true";
+
+        const buttons = panel.querySelectorAll("button");
+        buttons.forEach(b => b.disabled = true);
+
+        try {
+            const accessToken =
+                await window.GMKAuth.getAccessToken();
+
+            if (!isCurrent() || !panel.isConnected) return;
+
+            const result = await fetch(
+                base + "/api/campaigns/members/" + action,
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        campaignId: campaign.campaign_id,
+                        userId: member.member_user_id,
+                        ...payload
+                    })
+                }
+            );
+
+            const outcome = await result.json();
+
+            if (!isCurrent() || !panel.isConnected) return;
+
+            if (!result.ok || outcome.success !== true) {
+                throw new Error(
+                    outcome.error || "Operation failed."
+                );
+            }
+
+            panel.remove();
+
+            await openCampaignMembers(
+                campaign, card, generation, scope
+            );
+
+        } catch (error) {
+            if (isCurrent() && panel.isConnected) {
+                status.textContent = error.message;
+            }
+        } finally {
+            panel.dataset.busy = "false";
+            buttons.forEach(b => b.disabled = false);
+        }
+    });
+
+    line.appendChild(button);
+};
+
+if (["player", "dm"].includes(member.member_role)) {
+    if (canChangeRole) {
+        const newRole =
+            member.member_role === "player" ? "dm" : "player";
+
+        addAction(
+            newRole === "dm" ? "Promote to DM" : "Demote to Player",
+            "role",
+            { role: newRole }
+        );
+    }
+
+    if (canRemove) {
+        addAction("Remove Member", "remove", {});
+    }
+}
+
+panel.appendChild(line);
+        }
+    } catch (error) {
+        if (isCurrent() && panel.isConnected) {
+            status.textContent = error.message;
+        }
+    }
+}
 async function openCampaignInvitation(campaign, card, generation, scope = "admin") {
     const isCurrent = () =>
         card.isConnected &&
@@ -2320,7 +2522,67 @@ async function loadJoinedCampaigns(generation) {
                 line.textContent = `${label}: ${value || "Unknown"}`;
                 card.appendChild(line);
             }
+if (["player", "dm"].includes(campaign.member_role)) {
+    const leaveButton = document.createElement("button");
+    leaveButton.className = "secondary-btn";
+    leaveButton.type = "button";
+    leaveButton.textContent = "Leave Campaign";
 
+    leaveButton.addEventListener("click", async () => {
+        if (!isCurrent() || !card.isConnected) return;
+
+        if (!window.confirm(
+            `Are you sure you want to leave ${campaign.campaign_name}?`
+        )) return;
+
+        leaveButton.disabled = true;
+        leaveButton.textContent = "Leaving...";
+
+        try {
+            const token = await window.GMKAuth.getAccessToken();
+
+            if (!isCurrent() || !card.isConnected) return;
+
+            const response = await fetch(
+                "https://br-wispy-forest-bd3vedg0-gmkapi.compute.c-8.us-east-2.aws.neon.tech/api/campaigns/members/leave",
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify({
+                        campaignId: campaign.campaign_id
+                    })
+                }
+            );
+
+            const data = await response.json();
+
+            if (!isCurrent() || !card.isConnected) return;
+
+            if (!response.ok || data.left_campaign !== true) {
+                throw new Error(data.error || "Unable to leave campaign.");
+            }
+
+            await loadJoinedCampaigns(generation);
+
+            if (isCurrent()) {
+                await loadMyCampaigns();
+            }
+
+        } catch (error) {
+            if (isCurrent() && card.isConnected) {
+                window.alert(error.message);
+            }
+        } finally {
+            leaveButton.disabled = false;
+            leaveButton.textContent = "Leave Campaign";
+        }
+    });
+
+    card.appendChild(leaveButton);
+}
             list.appendChild(card);
         }
 
