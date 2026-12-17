@@ -2684,12 +2684,17 @@ if (!member.is_admin) {
 
   const currentStatus = member.approval_status || "pending";
 
-  const options = [
-    ["approved", currentStatus === "suspended" ? "Reinstate" : "Approve"],
-    ["rejected", "Reject"],
-    ["suspended", "Suspend"],
-    ["pending", "Return to Pending"]
-  ];
+  const options = currentStatus === "banned"
+    ? [["pending", "Unban"]]
+    : member.banned
+      ? [] // Native authentication bans cannot be lifted by GMK membership changes.
+      : [
+          ["approved", currentStatus === "suspended" ? "Reinstate" : "Approve"],
+          ["rejected", "Reject"],
+          ["suspended", "Suspend"],
+          ["pending", "Return to Pending"],
+          ["banned", "Ban"]
+        ];
 
   for (const [newStatus, label] of options) {
     if (newStatus === currentStatus) continue;
@@ -2735,6 +2740,11 @@ async function changeAdminMembershipStatus(member, newStatus, generation) {
 
   if (!stillCurrent() || member.is_admin || adminMembershipChangeBusy) return;
 
+  const currentStatus = member.approval_status || "pending";
+  if (currentStatus === "banned" && newStatus !== "pending") return;
+  if (member.banned && currentStatus !== "banned") return;
+  const unbanning = currentStatus === "banned" && newStatus === "pending";
+
   const reason = window.prompt(
     `Enter a reason for changing ${member.member_name}'s membership to ${newStatus}:`
   );
@@ -2747,7 +2757,11 @@ async function changeAdminMembershipStatus(member, newStatus, generation) {
   }
 
   if (!window.confirm(
-    `Change ${member.member_name}'s membership status to ${newStatus}?`
+    unbanning
+      ? `Unban ${member.member_name}? Their membership will return to pending and require separate approval.`
+      : newStatus === "banned"
+        ? `Ban ${member.member_name}? Access to protected GMK services will be blocked until unbanned and approved.`
+        : `Change ${member.member_name}'s membership status to ${newStatus}?`
   )) return;
 
   adminMembershipChangeBusy = true;
