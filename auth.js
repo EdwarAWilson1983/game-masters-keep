@@ -77,13 +77,39 @@ async function refreshAdminStatus(user) {
 
     return {
       isAdmin: data.user?.isAdmin === true,
-      approvedMembership: data.user?.approvedMembership === true
+      approvedMembership: data.user?.approvedMembership === true,
+      membershipStatus: data.user?.membershipStatus
     };
 
   } catch {
     return null;
   }
 }
+const membershipViews = Object.freeze({
+  pending: ['Membership Pending', 'Your journey awaits. An administrator must approve your membership.', 'Your membership is awaiting approval.', '⌛'],
+  suspended: ['Membership Suspended', 'Your adventure has been temporarily interrupted.', 'Your access is suspended until an administrator restores it.', '⚠'],
+  rejected: ['Membership Rejected', 'Your application for membership has been declined.', 'Contact an administrator if you believe this is an error.', '×'],
+  banned: ['YOU SHALL NOT PASS!', "Congratulations! You've rolled a natural 1 on your membership saving throw.", 'Your membership has been banned indefinitely. Contact an administrator if you believe this is an error.', '⛔'],
+  unknown: ['Membership Verification', 'Access to the Keep requires administrator approval.', 'Unable to verify membership. Please try again.', '?']
+});
+
+function clearMembershipTheme() {
+  delete $auth('authGate').dataset.membership;
+  $auth('authGate').querySelector('.auth-brand-mark').textContent = '✦';
+}
+
+function renderMembershipStatus(permissions) {
+  const raw = permissions?.membershipStatus;
+  const status = ['pending', 'suspended', 'rejected', 'banned'].includes(raw) ? raw : 'unknown';
+  const [title, copy, message, mark] = membershipViews[status];
+  const gate = $auth('authGate');
+  gate.dataset.membership = status;
+  gate.querySelector('.auth-brand-mark').textContent = mark;
+  $auth('authModeTitle').textContent = title;
+  $auth('authModeCopy').textContent = copy;
+  $auth('authMembershipMessage').textContent = message;
+}
+
 async function unlockForSignedInUser(user) {
   document.body.classList.remove('gmk-authenticated', 'gmk-admin');
   $auth('authGate').hidden = false;
@@ -103,13 +129,7 @@ async function unlockForSignedInUser(user) {
     $auth('authVerifyAccessRow').hidden = true;
     $auth('authMembershipPanel').hidden = false;
 
-    $auth('authModeTitle').textContent = 'Membership Approval';
-    $auth('authModeCopy').textContent =
-      'Access to the Keep requires administrator approval.';
-
-    $auth('authMembershipMessage').textContent = permissions
-      ? 'Your membership is not currently approved.'
-      : 'Unable to verify membership. Please try again.';
+    renderMembershipStatus(permissions);
 
     const status = $auth('accountStatus');
     if (status) status.textContent = 'ACCESS RESTRICTED';
@@ -118,6 +138,7 @@ async function unlockForSignedInUser(user) {
   }
 
   $auth('authMembershipPanel').hidden = true;
+  clearMembershipTheme();
 
   document.body.classList.toggle('gmk-admin', permissions.isAdmin);
   document.body.classList.add('gmk-authenticated');
@@ -137,6 +158,7 @@ async function unlockForSignedInUser(user) {
 }
 function lockForSignedOutUser() {
     adminCheckGeneration++;
+  clearMembershipTheme();
   document.body.classList.remove('gmk-admin');
   document.body.classList.remove('gmk-authenticated');
   $auth('authGate').hidden = false;
@@ -206,7 +228,7 @@ $auth('authForm')?.addEventListener('submit', async (event) => {
       : await authClient.signIn.email({ email, password });
     unwrapError(result);
     if (await refreshSession()) {
-      authMessage(submittingMode === 'signup' ? 'Account created and signed in.' : 'You are signed in.', 'success');
+      if ($auth('authMembershipPanel').hidden) authMessage(submittingMode === 'signup' ? 'Account created and signed in.' : 'You are signed in.', 'success');
     } else if (submittingMode === 'signup') {
       showVerificationMode(email);
     } else {
@@ -243,7 +265,7 @@ $auth('authVerifyForm')?.addEventListener('submit', async (event) => {
     }
     unwrapError(await authClient.emailOtp.verifyEmail({ email, otp }));
     if (await refreshSession()) {
-      authMessage('Email verified. You are signed in.', 'success');
+      if ($auth('authMembershipPanel').hidden) authMessage('Email verified. You are signed in.', 'success');
     } else {
       showAuthMode('signin');
       $auth('authEmail').value = email;

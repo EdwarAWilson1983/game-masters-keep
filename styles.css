@@ -2065,3 +2065,21 @@ body[data-universe="galaxy"] .auth-primary{border-color:#e28b7d;background:linea
 .auth-gate [hidden] {
   display: none !important;
 }
+/* Membership status themes: override universe colors only on restricted gate. */
+#authGate[data-membership="pending"] { --ms-bg:#14281e; --ms-dark:#07130c; --ms-accent:#e6ce96; }
+#authGate[data-membership="suspended"] { --ms-bg:#302315; --ms-dark:#160d05; --ms-accent:#e3aa55; }
+#authGate[data-membership="rejected"] { --ms-bg:#26282c; --ms-dark:#101114; --ms-accent:#b9bec7; }
+#authGate[data-membership="banned"] { --ms-bg:#490d12; --ms-dark:#190306; --ms-accent:#ff8989; }
+#authGate[data-membership="unknown"] { --ms-bg:#22262d; --ms-dark:#101318; --ms-accent:#c6ceda; }
+#authGate[data-membership] { background:radial-gradient(ellipse at 50% 12%,var(--ms-bg),var(--ms-dark) 80%); color:#f5f1eb; }
+#authGate[data-membership] .auth-gate-card { width:min(100%,540px); border:1px solid var(--ms-accent); border-radius:14px; background:linear-gradient(155deg,var(--ms-bg),var(--ms-dark)); }
+#authGate[data-membership] .auth-brand-mark { width:76px;height:76px;font-size:36px;color:var(--ms-accent);border-color:var(--ms-accent);box-shadow:none; }
+#authGate[data-membership] .auth-kicker,#authGate[data-membership] h1 { color:var(--ms-accent); }
+#authGate[data-membership] .auth-intro { color:#f5f1eb;font-size:16px; }
+#authGate[data-membership] #authMembershipPanel { text-align:center; }
+#authGate[data-membership] #authMembershipMessage { font-size:14px;line-height:1.6;color:#f5f1eb;margin:0 0 8px; }
+#authGate[data-membership] .auth-primary { background:var(--ms-accent);color:#171717;border-color:var(--ms-accent);border-radius:6px; }
+#authGate[data-membership] .auth-back { min-height:44px;background:transparent;color:var(--ms-accent);border:1px solid var(--ms-accent);border-radius:6px;cursor:pointer; }
+#authGate[data-membership] .auth-connection,#authGate[data-membership] .auth-footnote { color:#c8c5c2; }
+#authGate[data-membership] .auth-message { background:var(--ms-dark);border-color:var(--ms-accent);color:#f5f1eb; }
+#authGate[data-membership] button:focus-visible { outline:3px solid white;outline-offset:3px; }
